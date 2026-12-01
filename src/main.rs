@@ -186,7 +186,7 @@ fn draw_card_back(x: f32, y: f32, w: f32, h: f32, pulse: f32) {
     draw_rectangle(x+3.0,y+3.0,w-6.0,h-6.0,rgb(0x24213F));
     draw_rectangle(x+7.0,y+7.0,w-14.0,h-14.0,rgb(0xB95E79));
     draw_rectangle(x+10.0,y+10.0,w-20.0,h-20.0,rgb(0x322A53));
-    let tile = 6.0;
+    let tile: f32 = 6.0;
     let mut row = 0;
     let mut yy = y + 12.0;
     while yy < y+h-12.0 {
@@ -266,7 +266,7 @@ fn draw_chip(x:f32,y:f32,s:f32,color:Color){
 
 fn logo(x:f32,y:f32,s:f32){draw_text("MISDEAL",x+5.0,y+5.0,62.0*s,rgb(0x080A16));draw_text("MISDEAL",x,y,62.0*s,rgb(0xF5D17B));draw_rectangle(x+1.0,y+8.0,4.0,34.0*s,rgb(0xE46D87));draw_text("THE HOUSE ALWAYS DEALS",x+2.0,y+24.0+47.0*s,13.0*s,rgb(0x8DE3CB));}
 fn hit(mx:f32,my:f32,x:f32,y:f32,w:f32,h:f32)->bool{mx>=x&&mx<=x+w&&my>=y&&my<=y+h}
-fn button(label:&str,x:f32,y:f32,w:f32,h:f32,mx:f32,my:f32,enabled:bool)->bool{hit(mx,my,x,y,w,h)&&is_mouse_button_pressed(MouseButton::Left)&&enabled}
+fn button(_label:&str,x:f32,y:f32,w:f32,h:f32,mx:f32,my:f32,enabled:bool)->bool{hit(mx,my,x,y,w,h)&&is_mouse_button_pressed(MouseButton::Left)&&enabled}
 fn draw_button(label:&str,x:f32,y:f32,w:f32,h:f32,mx:f32,my:f32,enabled:bool){let hov=hit(mx,my,x,y,w,h);let fill=if !enabled{rgb(0x34354B)}else if hov{rgb(0xF0C86E)}else{rgb(0xD77B72)};draw_rectangle(x+3.0,y+4.0,w,h,rgba(0x050612,160));draw_rectangle(x,y,w,h,fill);draw_rectangle_lines(x,y,w,h,2.0,if hov&&enabled{rgb(0xFFF0B5)}else{rgb(0xF6BCA0)});let tc=if !enabled{rgb(0x85869A)}else if hov{rgb(0x2A2430)}else{rgb(0xFFF4E5)};let sz=if label.len()>18{14.0}else{17.0};let tw=label.chars().count() as f32*sz*0.5;draw_text(label,x+(w-tw)*0.5,y+h*0.5+sz*0.34,sz,tc);}
 fn panel(x:f32,y:f32,w:f32,h:f32,title:&str){draw_rectangle(x+5.0,y+6.0,w,h,rgba(0x060816,150));draw_rectangle(x,y,w,h,rgb(0x252640));draw_rectangle(x+4.0,y+4.0,w-8.0,h-8.0,rgb(0x1D2038));draw_rectangle(x,y,w,4.0,rgb(0x6DD1B7));draw_text(title,x+16.0,y+28.0,16.0,rgb(0xF0D183));}
 fn hud(g:&Game){draw_rectangle(0.0,8.0,W,76.0,rgb(0x20213B));logo(28.0,40.0,0.48);draw_text(&format!("ANTE {:02}",g.ante),355.0,39.0,19.0,rgb(0xF4D17B));draw_text(g.blind_name(),355.0,62.0,13.0,rgb(0xB4B9D2));draw_rectangle(540.0,22.0,2.0,48.0,rgba(0xA8A9C2,70));draw_text("CASH",566.0,37.0,12.0,rgb(0xB4B9D2));draw_text(&format!("CASH {}",g.money),566.0,65.0,25.0,rgb(0x8DE0BC));draw_text("CARDS",705.0,37.0,12.0,rgb(0xB4B9D2));draw_text(&format!("{}",g.deck.len()+g.discard.len()),705.0,65.0,25.0,rgb(0xF3D27F));draw_text("JOKERS",815.0,37.0,12.0,rgb(0xB4B9D2));draw_text(&format!("{}/5",g.jokers.len()),815.0,65.0,25.0,rgb(0xF3D27F));draw_rectangle(1010.0,24.0,230.0,44.0,rgb(0x292A45));draw_text(&format!("RUN WINS  {}",g.run_wins),1030.0,51.0,14.0,rgb(0x8DE0BC));}
