@@ -279,9 +279,9 @@ Screen::Shop=>{for i in 0..2{let x=100.0+i as f32*340.0;if hit(mx,my,x,270.0,270
 Screen::Help=>{if button("BACK",1000.0,650.0,150.0,48.0,mx,my,true){g.screen=Screen::Menu}},
 Screen::Settings=>{if button("TOGGLE SHAKE",325.0,460.0,190.0,48.0,mx,my,true){g.shake=!g.shake}if button("TOGGLE SCANLINES",540.0,460.0,210.0,48.0,mx,my,true){g.scanlines=!g.scanlines}if button("BACK",900.0,620.0,150.0,48.0,mx,my,true){g.screen=Screen::Menu}},
 Screen::Paused=>{if button("RESUME",430.0,430.0,180.0,54.0,mx,my,true){g.screen=Screen::Playing}if button("HOW TO PLAY",630.0,430.0,180.0,54.0,mx,my,true){g.screen=Screen::Help}if button("QUIT TO TITLE",830.0,430.0,190.0,54.0,mx,my,true){g.screen=Screen::Menu}if is_key_pressed(KeyCode::Escape){g.screen=Screen::Playing}},
-Screen::GameOver|Screen::Victory=>{if button("PLAY AGAIN",480.0,500.0,190.0,54.0,mx,my,true){g.start()}if button("MAIN MENU",695.0,500.0,170.0,54.0,mx,my,true){g.screen=Screen::Menu}}
+Screen::GameOver|Screen::RivalWon|Screen::Victory=>{if button("PLAY AGAIN",480.0,500.0,190.0,54.0,mx,my,true){g.start()}if button("MAIN MENU",695.0,500.0,170.0,54.0,mx,my,true){g.screen=Screen::Menu}}
 }
-background(t);match g.screen{Screen::Menu=>draw_menu(t),Screen::Playing=>draw_play(&g,mx,my,t),Screen::Shop=>draw_shop(&g),Screen::Help=>draw_help(),Screen::Settings=>draw_settings(&g),Screen::Paused=>{draw_play(&g,mx,my,t);draw_rectangle(0.0,0.0,W,H,rgba(0x090A18,190));draw_text("RUN PAUSED",475.0,330.0,44.0,rgb(0xF4D17B));draw_text("The table will wait.",520.0,370.0,15.0,rgb(0xD5D7E4));},Screen::GameOver=>draw_end("BUSTED.","The house kept its table. You ran out of hands.",g.score,g.ante),Screen::Victory=>draw_end("HOUSE BROKEN!","Eight Antes cleared. You own the table now.",g.score,MAX_ANTE)}
+background(t);match g.screen{Screen::Menu=>draw_menu(t),Screen::Playing=>draw_play(&g,mx,my,t),Screen::Shop=>draw_shop(&g),Screen::Help=>draw_help(),Screen::Settings=>draw_settings(&g),Screen::Paused=>{draw_play(&g,mx,my,t);draw_rectangle(0.0,0.0,W,H,rgba(0x090A18,190));draw_text("RUN PAUSED",475.0,330.0,44.0,rgb(0xF4D17B));draw_text("The table will wait.",520.0,370.0,15.0,rgb(0xD5D7E4));},Screen::GameOver=>draw_end("BUSTED.","The house kept its table. You ran out of hands.",g.score,g.ante),Screen::RivalWon=>draw_end("OUTPLAYED.","The Housebot reached the target before you.",g.score,g.ante),Screen::Victory=>draw_end("HOUSE BROKEN!","Eight Antes cleared. You own the table now.",g.score,MAX_ANTE)}
 match g.screen{
 Screen::Menu=>{draw_button("START RUN",390.0,500.0,220.0,56.0,mx,my,true);draw_button("HOW TO PLAY",630.0,500.0,180.0,56.0,mx,my,true);draw_button("SETTINGS",830.0,500.0,150.0,56.0,mx,my,true);},
 Screen::Playing=>{draw_button("PLAY HAND",850.0,650.0,150.0,48.0,mx,my,g.selected()>0);draw_button("DISCARD",1015.0,650.0,120.0,48.0,mx,my,g.selected()>0&&g.discards>0&&!(g.blind==2&&g.boss_id()==4));draw_button("SORT",1150.0,650.0,90.0,48.0,mx,my,true);},
@@ -289,7 +289,7 @@ Screen::Shop=>{draw_button("REROLL $5",100.0,650.0,150.0,48.0,mx,my,g.money>=5);
 Screen::Help=>draw_button("BACK",1000.0,650.0,150.0,48.0,mx,my,true),
 Screen::Settings=>{draw_button("TOGGLE SHAKE",325.0,460.0,190.0,48.0,mx,my,true);draw_button("TOGGLE SCANLINES",540.0,460.0,210.0,48.0,mx,my,true);draw_button("BACK",900.0,620.0,150.0,48.0,mx,my,true);},
 Screen::Paused=>{draw_button("RESUME",430.0,430.0,180.0,54.0,mx,my,true);draw_button("HOW TO PLAY",630.0,430.0,180.0,54.0,mx,my,true);draw_button("QUIT TO TITLE",830.0,430.0,190.0,54.0,mx,my,true);},
-Screen::GameOver|Screen::Victory=>{draw_button("PLAY AGAIN",480.0,500.0,190.0,54.0,mx,my,true);draw_button("MAIN MENU",695.0,500.0,170.0,54.0,mx,my,true);}
+Screen::GameOver|Screen::RivalWon|Screen::Victory=>{draw_button("PLAY AGAIN",480.0,500.0,190.0,54.0,mx,my,true);draw_button("MAIN MENU",695.0,500.0,170.0,54.0,mx,my,true);}
 }
 if g.scanlines{for y in(0..720).step_by(4){draw_rectangle(0.0,y as f32,W,1.0,rgba(0x05040D,36));}}set_default_camera();next_frame().await;
 }}
