@@ -1,0 +1,56 @@
+name: MISDEAL Windows Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build release executable
+        run: cargo build --release
+
+      - name: Package Windows build
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item target/release/MISDEAL.exe dist/MISDEAL.exe
+          @"
+          MISDEAL - The House Always Deals
+          Windows x64 release build.
+          Run MISDEAL.exe to play. No internet connection is required.
+          Controls: mouse to select; 1-8 toggle; Space/Enter play; Backspace discard; R sort; Esc pause.
+          "@ | Set-Content -Encoding UTF8 dist/README.txt
+          Compress-Archive -Path dist/* -DestinationPath MISDEAL-Windows.zip -Force
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: MISDEAL-Windows
+          path: |
+            target/release/MISDEAL.exe
+            MISDEAL-Windows.zip
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            target/release/MISDEAL.exe
+            MISDEAL-Windows.zip
