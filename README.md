@@ -19,6 +19,10 @@ A punchy, original pixel-art poker roguelike. Build and play on Windows, or run 
 - H: open help from the menu.
 - Esc: return to the menu from screens where available.
 
+## Current release
+
+Version: `v0.1.0`.
+
 ## Build from source
 
 ```sh
