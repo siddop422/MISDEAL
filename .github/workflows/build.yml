@@ -33,7 +33,7 @@ jobs:
           MISDEAL - The House Always Deals
           Windows x64 release build.
           Run MISDEAL.exe to play. No internet connection is required.
-          Controls: mouse to select; 1-8 toggle; Space/Enter play; Backspace discard; R sort; Esc pause.
+          Controls: mouse to select; 1-8 toggle; Space/Enter play; Backspace discard; R sort; F Fever; Esc pause.
           "@ | Set-Content -Encoding UTF8 dist/README.txt
           Compress-Archive -Path dist/* -DestinationPath MISDEAL-Windows.zip -Force
 
@@ -46,13 +46,13 @@ jobs:
             MISDEAL-Windows.zip
           if-no-files-found: error
 
-      - name: Publish MISDEAL v0.2.0 release
-        if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Publish MISDEAL v0.2.0')
+      - name: Publish MISDEAL v0.3.0 release
+        if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Publish MISDEAL v0.3.0')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.2.0
+          tag_name: v0.3.0
           target_commitish: main
-          name: MISDEAL v0.2.0
+          name: MISDEAL v0.3.0
           generate_release_notes: true
           files: |
             target/release/MISDEAL.exe
