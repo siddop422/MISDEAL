@@ -2,19 +2,94 @@ use macroquad::prelude::*;
 use macroquad::rand::gen_range;
 use std::collections::HashMap;
 const W:f32=1280.0;const H:f32=720.0;const HAND_SIZE:usize=8;const MAX_PLAY:usize=5;const MAX_ANTE:u8=8;
-#[derive(Clone,Copy,PartialEq)]enum Screen{Menu,Playing,Shop,Help,Settings,Paused,GameOver,Victory}
+#[derive(Clone,Copy,PartialEq)]enum Screen{Menu,Playing,Shop,Help,Settings,Paused,GameOver,RivalWon,Victory}
 #[derive(Clone,Copy)]struct Card{rank:u8,suit:u8,selected:bool}
 #[derive(Clone)]struct Joker{id:u8,name:&'static str,desc:&'static str,cost:i32}
 impl Joker{fn new(id:u8)->Self{let(n,d)=match id{0=>("LOOSE CHANGE","+30 chips on every hand"),1=>("QUICK STUDY","+8 Mult on every hand"),2=>("POCKET ACE","+45 chips when an Ace scores"),3=>("AFTER IMAGE","x1.5 Mult at the end"),4=>("RED THREAD","+4 Mult for each red card"),5=>("HOUSE EDGE","+25 chips per face card"),6=>("OVERTHINKER","+6 Mult per card played"),_=>("LUCKY SEVEN","+77 chips when a 7 is played")};Self{id,name:n,desc:d,cost:6}}fn tint(&self)->Color{match self.id{0=>rgb(0xF2B84B),1=>rgb(0x54D6B0),2=>rgb(0xE36A82),3=>rgb(0xA58BFF),4=>rgb(0xF078A8),5=>rgb(0x66A7E8),6=>rgb(0xE58D54),_=>rgb(0xD9D56D)}}}
-struct Game{screen:Screen,ante:u8,blind:u8,money:i32,score:u64,target:u64,hands:i32,discards:i32,deck:Vec<Card>,discard:Vec<Card>,hand:Vec<Card>,jokers:Vec<Joker>,offers:Vec<Joker>,bought:[bool;2],selected_joker:Option<usize>,last_hand:String,last_gain:u64,message:String,shake:bool,scanlines:bool,high_score:u64,run_wins:u32}
+
+#[derive(Clone)]
+struct Rival {
+    name: &'static str,
+    score: u64,
+    hands: i32,
+    deck: Vec<Card>,
+    discard: Vec<Card>,
+    hand: Vec<Card>,
+    last_hand: String,
+    last_gain: u64,
+}
+impl Rival {
+    fn new() -> Self {
+        Self { name: "THE HOUSEBOT", score: 0, hands: 4, deck: vec![], discard: vec![], hand: vec![], last_hand: "WAITING".into(), last_gain: 0 }
+    }
+    fn reset(&mut self) {
+        self.score = 0; self.hands = 4; self.deck.clear(); self.discard.clear(); self.hand.clear();
+        self.last_hand = "WAITING".into(); self.last_gain = 0;
+        for suit in 0..4 { for rank in 2..=14 { self.deck.push(Card { rank, suit, selected: false }); } }
+        shuffle(&mut self.deck);
+        self.draw();
+    }
+    fn draw(&mut self) {
+        while self.hand.len() < HAND_SIZE {
+            if self.deck.is_empty() && !self.discard.is_empty() {
+                self.deck = std::mem::take(&mut self.discard);
+                shuffle(&mut self.deck);
+            }
+            if let Some(mut card) = self.deck.pop() { card.selected = false; self.hand.push(card); } else { break; }
+        }
+    }
+    fn take_turn(&mut self, target: u64, ante: u8) {
+        if self.hands <= 0 || self.score >= target { return; }
+        self.hands -= 1;
+        let mut best_score = 0.0_f32;
+        let mut best = [0usize, 1, 2, 3, 4];
+        for a in 0..self.hand.len() {
+            for b in (a+1)..self.hand.len() {
+                for c in (b+1)..self.hand.len() {
+                    for d in (c+1)..self.hand.len() {
+                        for e in (d+1)..self.hand.len() {
+                            let chosen = [self.hand[a], self.hand[b], self.hand[c], self.hand[d], self.hand[e]];
+                            let (_, chips, mult) = evaluate(&chosen);
+                            let rank_chips: f32 = chosen.iter().map(|card| card.rank as f32 * 2.0).sum();
+                            // The rival gets sharper as the Antes climb, but has no Joker bonuses.
+                            let pressure = 1.0 + (ante.saturating_sub(1) as f32 * 0.035);
+                            let value = (chips + rank_chips) * mult * pressure;
+                            if value > best_score {
+                                best_score = value;
+                                best = [a, b, c, d, e];
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let chosen = [self.hand[best[0]], self.hand[best[1]], self.hand[best[2]], self.hand[best[3]], self.hand[best[4]]];
+        let (name, chips, mult) = evaluate(&chosen);
+        let rank_chips: f32 = chosen.iter().map(|card| card.rank as f32 * 2.0).sum();
+        let pressure = 1.0 + (ante.saturating_sub(1) as f32 * 0.035);
+        let gained = ((chips + rank_chips) * mult * pressure).round().max(0.0) as u64;
+        self.score = self.score.saturating_add(gained);
+        self.last_hand = name.to_uppercase();
+        self.last_gain = gained;
+
+        let mut next = Vec::with_capacity(HAND_SIZE);
+        for (index, card) in self.hand.drain(..).enumerate() {
+            if best.contains(&index) { self.discard.push(card); } else { next.push(card); }
+        }
+        self.hand = next;
+        self.draw();
+    }
+}
+
+struct Game{screen:Screen,ante:u8,blind:u8,money:i32,score:u64,target:u64,hands:i32,discards:i32,deck:Vec<Card>,discard:Vec<Card>,hand:Vec<Card>,jokers:Vec<Joker>,offers:Vec<Joker>,bought:[bool;2],selected_joker:Option<usize>,rival:Rival,last_hand:String,last_gain:u64,message:String,shake:bool,scanlines:bool,high_score:u64,run_wins:u32}
 impl Game{
-fn new()->Self{Self{screen:Screen::Menu,ante:1,blind:0,money:10,score:0,target:300,hands:4,discards:3,deck:vec![],discard:vec![],hand:vec![],jokers:vec![],offers:vec![],bought:[false;2],selected_joker:None,last_hand:"READY?".into(),last_gain:0,message:"A little luck. A lot of nerve.".into(),shake:true,scanlines:false,high_score:0,run_wins:0}}
-fn start(&mut self){self.ante=1;self.blind=0;self.money=10;self.score=0;self.jokers.clear();self.run_wins=0;self.enter_blind();self.screen=Screen::Playing;}
+fn new()->Self{Self{screen:Screen::Menu,ante:1,blind:0,money:10,score:0,target:300,hands:4,discards:3,deck:vec![],discard:vec![],hand:vec![],jokers:vec![],offers:vec![],bought:[false;2],selected_joker:None,rival:Rival::new(),last_hand:"READY?".into(),last_gain:0,message:"A little luck. A lot of nerve.".into(),shake:true,scanlines:false,high_score:0,run_wins:0}}
+fn start(&mut self){self.ante=1;self.blind=0;self.money=10;self.score=0;self.jokers.clear();self.run_wins=0;self.rival=Rival::new();self.enter_blind();self.screen=Screen::Playing;}
 fn blind_name(&self)->&'static str{match self.blind{0=>"SMALL BLIND",1=>"BIG BLIND",_=>"BOSS BLIND"}}
 fn boss_id(&self)->u8{self.ante.saturating_sub(1)%5}
 fn boss_name(&self)->&'static str{match self.boss_id(){0=>"THE SILENCE",1=>"RED ALERT",2=>"SHORT STACK",3=>"THE MIRROR",_=>"COLD READ"}}
 fn boss_rule(&self)->&'static str{match self.boss_id(){0=>"Face cards score no chips.",1=>"Hearts and diamonds are debuffed.",2=>"Play at most 3 cards at once.",3=>"Base Mult is reduced by 2.",_=>"Discards are disabled."}}
-fn enter_blind(&mut self){let base=300.0*1.55_f64.powi(self.ante as i32-1);self.target=(base*(1.0+self.blind as f64*0.78))as u64;self.score=0;self.hands=4;self.discards=3;self.last_hand="MAKE YOUR MOVE".into();self.last_gain=0;self.message=format!("{}  //  ANTE {}",self.blind_name(),self.ante);self.deck.clear();self.discard.clear();self.hand.clear();for s in 0..4{for r in 2..=14{self.deck.push(Card{rank:r,suit:s,selected:false});}}shuffle(&mut self.deck);self.draw();}
+fn enter_blind(&mut self){let base=300.0*1.55_f64.powi(self.ante as i32-1);self.target=(base*(1.0+self.blind as f64*0.78))as u64;self.score=0;self.hands=4;self.discards=3;self.last_hand="MAKE YOUR MOVE".into();self.last_gain=0;self.message=format!("{}  //  ANTE {}",self.blind_name(),self.ante);self.deck.clear();self.discard.clear();self.hand.clear();for s in 0..4{for r in 2..=14{self.deck.push(Card{rank:r,suit:s,selected:false});}}shuffle(&mut self.deck);self.draw();self.rival.reset();}
 fn draw(&mut self){while self.hand.len()<HAND_SIZE{if self.deck.is_empty()&&!self.discard.is_empty(){self.deck=std::mem::take(&mut self.discard);shuffle(&mut self.deck);}if let Some(mut c)=self.deck.pop(){c.selected=false;self.hand.push(c)}else{break}}}
 fn selected(&self)->usize{self.hand.iter().filter(|c|c.selected).count()}
 fn toggle(&mut self,i:usize){if i>=self.hand.len(){return}if self.hand[i].selected{self.hand[i].selected=false}else if self.selected()<MAX_PLAY{self.hand[i].selected=true}else{self.message="A hand can contain up to five cards.".into();}}
@@ -25,7 +100,10 @@ for c in &chosen{let disabled=self.blind==2&&((self.boss_id()==0&&c.rank>=11)||(
 if valid==0{chips=0.0;self.message="THE BOSS DEBUFFED EVERY CARD IN THAT HAND.".into()}else{for j in &self.jokers{match j.id{0=>chips+=30.0,1=>mult+=8.0,2 if ace=>chips+=45.0,3=>xm*=1.5,7 if seven=>chips+=77.0,_=>{}}}if self.blind==2&&self.boss_id()==3{mult=(mult-2.0).max(1.0);}}
 let gain=(chips.max(0.0)*mult.max(1.0)*xm).round()as u64;self.score=self.score.saturating_add(gain);self.last_hand=name.to_uppercase();self.last_gain=gain;self.message=format!("{}  //  +{}",self.last_hand,gain);
 let mut rest=Vec::new();for c in self.hand.drain(..){if c.selected{self.discard.push(Card{selected:false,..c})}else{rest.push(c)}}self.hand=rest;self.draw();
-if self.score>=self.target{self.money+=4+self.hands.max(0);self.money+=(self.money/5).min(3);self.run_wins+=1;self.high_score=self.high_score.max(self.score);self.prepare_shop();self.screen=Screen::Shop}else if self.hands<=0{self.high_score=self.high_score.max(self.score);self.screen=Screen::GameOver}}
+self.rival.take_turn(self.target,self.ante);
+if self.score>=self.target{self.money+=4+self.hands.max(0);self.money+=(self.money/5).min(3);self.run_wins+=1;self.high_score=self.high_score.max(self.score);self.prepare_shop();self.screen=Screen::Shop}
+else if self.rival.score>=self.target{self.screen=Screen::RivalWon}
+else if self.hands<=0{self.high_score=self.high_score.max(self.score);self.screen=Screen::GameOver}}
 fn discard_selected(&mut self){if self.blind==2&&self.boss_id()==4{self.message="COLD READ: the boss has locked your discards.".into();return}if self.discards<=0{self.message="NO DISCARDS LEFT.".into();return}if self.selected()==0{self.message="Choose cards to discard.".into();return}self.discards-=1;let mut rest=Vec::new();for c in self.hand.drain(..){if c.selected{self.discard.push(Card{selected:false,..c})}else{rest.push(c)}}self.hand=rest;self.draw();self.message="DISCARDED. THE HOUSE DEALS AGAIN.".into();}
 fn prepare_shop(&mut self){let mut ids=vec![];while ids.len()<2{let id=gen_range(0,8)as u8;if !ids.contains(&id){ids.push(id)}}self.offers=ids.into_iter().map(Joker::new).collect();self.bought=[false;2];self.selected_joker=None;}
 fn buy(&mut self,i:usize){if i>=2||self.bought[i]{return}if self.money<self.offers[i].cost{self.message="NOT ENOUGH CASH.".into();return}if self.jokers.len()>=5{self.message="YOUR JOKER RACK IS FULL.".into();return}self.money-=self.offers[i].cost;self.jokers.push(self.offers[i].clone());self.bought[i]=true;self.message="A NEW EDGE. USE IT WELL.".into();}
@@ -58,7 +136,7 @@ fn draw_settings(g:&Game){panel(250.0,150.0,780.0,410.0,"SETTINGS");draw_text("S
 fn draw_end(title:&str,sub:&str,score:u64,ante:u8){draw_text(title,315.0,270.0,58.0,rgb(0xF4D17B));draw_text(sub,320.0,320.0,19.0,rgb(0xD6D8E4));draw_text(&format!("FINAL ANTE {}     BEST HAND SCORE {}",ante.min(MAX_ANTE),score),320.0,375.0,17.0,rgb(0x8DE0BC));draw_text("THE HOUSE WILL DEAL AGAIN.",320.0,425.0,13.0,rgb(0xBFC4D8));}
 fn mouse_virtual()->(f32,f32,f32){let s=(screen_width()/W).min(screen_height()/H);let ox=(screen_width()-W*s)*0.5;let oy=(screen_height()-H*s)*0.5;let(mx,my)=mouse_position();((mx-ox)/s,(my-oy)/s,s)}
 fn conf()->Conf{Conf{window_title:"MISDEAL - The House Always Deals".into(),window_width:1280,window_height:720,window_resizable:true,high_dpi:true,sample_count:1,..Default::default()}}
-#[macroquad::main(conf)]async fn main(){let mut g=Game::new();loop{let t=get_time();let(mx,my,s)=mouse_virtual();let ox=(screen_width()-W*s)*0.5;let oy=(screen_height()-H*s)*0.5;set_camera(&Camera2D{target:vec2(W*0.5,H*0.5),zoom:vec2(2.0/W,-2.0/H),viewport:Some((ox as i32,oy as i32,(W*s)as i32,(H*s)as i32)),..Default::default()});
+#[macroquad::main(conf)]async fn main(){let mut g=Game::new();loop{let t=get_time();let(mx,my,s)=mouse_virtual();let ox=(screen_width()-W*s)*0.5;let oy=(screen_height()-H*s)*0.5;set_camera(&Camera2D{target:vec2(W*0.5,H*0.5),zoom:vec2(2.0/W,2.0/H),viewport:Some((ox as i32,oy as i32,(W*s)as i32,(H*s)as i32)),..Default::default()});
 match g.screen{
 Screen::Menu=>{if button("START RUN",390.0,500.0,220.0,56.0,mx,my,true){g.start()}if button("HOW TO PLAY",630.0,500.0,180.0,56.0,mx,my,true){g.screen=Screen::Help}if button("SETTINGS",830.0,500.0,150.0,56.0,mx,my,true){g.screen=Screen::Settings}},
 Screen::Playing=>{if is_key_pressed(KeyCode::Escape){g.screen=Screen::Paused}for i in 0..8{let k=match i{0=>KeyCode::Key1,1=>KeyCode::Key2,2=>KeyCode::Key3,3=>KeyCode::Key4,4=>KeyCode::Key5,5=>KeyCode::Key6,6=>KeyCode::Key7,_=>KeyCode::Key8};if is_key_pressed(k){g.toggle(i)}}if is_key_pressed(KeyCode::Space)||is_key_pressed(KeyCode::Enter){g.play()}if is_key_pressed(KeyCode::Backspace){g.discard_selected()}if is_key_pressed(KeyCode::R){g.sort()}let n=g.hand.len().max(1);let step=if n>7{98.0}else{106.0};let start=312.0+(914.0-(n as f32-1.0)*step-90.0)*0.5;for i in 0..g.hand.len(){let x=start+i as f32*step;if hit(mx,my,x,500.0,90.0,146.0)&&is_mouse_button_pressed(MouseButton::Left){g.toggle(i)}}if button("PLAY HAND",850.0,650.0,150.0,48.0,mx,my,g.selected()>0){g.play()}if button("DISCARD",1015.0,650.0,120.0,48.0,mx,my,g.selected()>0&&g.discards>0&&!(g.blind==2&&g.boss_id()==4)){g.discard_selected()}if button("SORT",1150.0,650.0,90.0,48.0,mx,my,true){g.sort()}},
